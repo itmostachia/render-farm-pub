@@ -55,7 +55,12 @@ correr)
   echo "[nube] $JOB trabajo cifrado $(du -h "$W/job.enc" | cut -f1)"
   gh release create "$JOB" -R "$REPO" --notes "" --title "$JOB" "$W/job.enc" >/dev/null
   rm -rf "$W"
-  gh workflow run var.yml -R "$REPO" -f job="$JOB" -f bases="$BASES" -f shards="$N"
+  # EXTRAS="whisper playwright rembg": sólo se manda si viene (el var.yml viejo rechaza un input que no conoce)
+  if [ -n "${EXTRAS:-}" ]; then
+    gh workflow run var.yml -R "$REPO" -f job="$JOB" -f bases="$BASES" -f shards="$N" -f extras="$EXTRAS"
+  else
+    gh workflow run var.yml -R "$REPO" -f job="$JOB" -f bases="$BASES" -f shards="$N"
+  fi
   ID=""
   for _ in $(seq 1 30); do
     sleep 8
@@ -64,6 +69,9 @@ correr)
   done
   [ -n "$ID" ] || { echo "[nube] no aparece la corrida"; exit 1; }
   echo "[nube] corrida $ID"
+  # NUBE_ESPERAR=no: dispara y vuelve (el despachador consulta todas las corridas juntas, una vez por minuto).
+  # El paquete del trabajo queda en el release $JOB: borrarlo cuando la corrida termine (gh release delete).
+  if [ "${NUBE_ESPERAR:-si}" = "no" ]; then echo "[nube] lanzada sin esperar: job=$JOB corrida=$ID"; exit 0; fi
   # una consulta por minuto: la cuota de la API es compartida con otras sesiones
   while :; do
     sleep 60

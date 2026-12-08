@@ -8,6 +8,7 @@ on:
       job:    {description: "tag del release con el trabajo cifrado", required: true}
       bases:  {description: "tags de releases con las bases cifradas, separados por espacio", required: false, default: ""}
       shards: {description: "cantidad de tandas en paralelo", required: false, default: "1"}
+      extras: {description: "librerías opcionales, separadas por espacio: whisper playwright rembg", required: false, default: ""}
 run-name: var ${{ inputs.job }}
 permissions: {contents: write, actions: read}
 env:
@@ -42,6 +43,21 @@ jobs:
         with: {python-version: "3.12"}
       - name: Librerías
         run: python -m pip install -q numpy==2.4.3 pillow==12.1.1 opencv-python-headless==5.0.0.93 psutil scipy==1.17.1 librosa==1.0.0 numba==0.65.1 soundfile==0.14.0
+      # Opcionales: sólo se instalan si la corrida los pide (cada uno suma 1-2 min). El valor entra por variable de
+      # entorno y se compara contra una lista cerrada: nada de lo que se escriba en el input llega a ejecutarse.
+      - name: Extras
+        if: ${{ inputs.extras != '' }}
+        env: {EXTRAS: "${{ inputs.extras }}"}
+        run: |
+          for e in $EXTRAS; do
+            case "$e" in
+              whisper)    python -m pip install -q faster-whisper==1.2.1 requests==2.33.0 python-dotenv==1.2.2 ;;
+              playwright) python -m pip install -q playwright==1.59.0 && python -m playwright install chromium > /dev/null ;;
+              rembg)      python -m pip install -q rembg==2.0.76 onnxruntime==1.20.1 ;;
+              *)          echo "extra desconocido"; exit 1 ;;
+            esac
+          done
+          echo "extras listos"
       - name: Bajar y descifrar
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
